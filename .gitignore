@@ -1,0 +1,7 @@
+# Project documentation
+/docs/
+/reject/
+
+# Development guidelines
+/CODING_STANDARDS.md
+/AGENTS.md
