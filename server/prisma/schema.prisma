@@ -17,7 +17,6 @@ model User {
   name          String
   email         String  @unique
   passwordHash  String?
-  firebaseUid   String? @unique
   emailVerified Boolean @default(false)
 
   prompts    Prompt[]
@@ -43,6 +42,8 @@ model Prompt {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model Tag {
@@ -55,6 +56,8 @@ model Tag {
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   promptTags PromptTag[]
+
+  @@unique([userId, name])
 }
 
 model PromptTag {
@@ -65,6 +68,7 @@ model PromptTag {
   tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([promptId, tagId])
+  @@index([tagId])
 }
 
 model Category {
@@ -77,6 +81,8 @@ model Category {
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   promptCategories PromptCategory[]
+
+  @@unique([userId, name])
 }
 
 model PromptCategory {
@@ -87,4 +93,5 @@ model PromptCategory {
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([promptId, categoryId])
+  @@index([categoryId])
 }
