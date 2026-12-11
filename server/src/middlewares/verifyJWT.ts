@@ -34,7 +34,7 @@ export const verifyJWT = (
       });
     }
 
-    req.user = { userId: decoded.userId };
+    req.userId = decoded.userId;
 
     next();
   } catch (error) {
