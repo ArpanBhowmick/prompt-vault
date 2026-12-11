@@ -5,3 +5,9 @@ dist/
 test-db.ts
 
 /generated/prisma
+
+
+# AI tools
+.agents/
+.claude/
+.cursor/
