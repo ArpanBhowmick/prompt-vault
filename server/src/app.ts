@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes.js";
 import tagRoutes from "./routes/tag.routes.js";
 import categoryRoutes from "./routes/category.routes";
+import promptRoutes from "./routes/prompt.routes";
 
 
 
@@ -22,5 +23,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/tags", tagRoutes);
 
 app.use("/api/categories", categoryRoutes);
+
+app.use("/api/prompts", promptRoutes);
 
 export default app;

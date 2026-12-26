@@ -32,7 +32,7 @@ model Prompt {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   title       String
-  description String?
+  description String
   content     String  @db.Text
 
   promptTags       PromptTag[]
