@@ -1,5 +1,14 @@
 import { Request, Response } from "express";
-import { prisma } from "../lib/prisma";
+import {
+  deletePromptDb,
+  findOwnedPromptDb,
+  getPromptByIdDb,
+  getPromptsDb,
+} from "../db/prompt.db";
+import {
+  createPromptService,
+  updatePromptService,
+} from "../services/prompt.service";
 
 // Retrieve all prompts belonging to the authenticated user
 export const getPrompts = async (req: Request, res: Response) => {
@@ -13,18 +22,7 @@ export const getPrompts = async (req: Request, res: Response) => {
       });
     }
 
-    const prompts = await prisma.prompt.findMany({
-      where: { userId },
-      include: {
-        promptTags: {
-          include: { tag: true },
-        },
-        promptCategories: {
-          include: { category: true },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const prompts = await getPromptsDb(userId);
 
     return res.status(200).json({ prompts });
   } catch (error) {
@@ -84,58 +82,22 @@ export const createPrompt = async (req: Request, res: Response) => {
       });
     }
 
-    // Remove duplicate IDs
-    const uniqueTagIds = [...new Set<string>(tagIds)];
-    const uniqueCategoryIds = [...new Set<string>(categoryIds)];
+    // Create prompt through the service layer
+    const prompt = await createPromptService({
+      userId,
+      title,
+      description,
+      content,
+      tagIds,
+      categoryIds,
+    });
 
-    // Check whether selected tags and categories exist
-    const [tagCount, categoryCount] = await Promise.all([
-      prisma.tag.count({
-        where: { id: { in: uniqueTagIds } },
-      }),
-      prisma.category.count({
-        where: { id: { in: uniqueCategoryIds } },
-      }),
-    ]);
-
-    if (
-      tagCount !== uniqueTagIds.length ||
-      categoryCount !== uniqueCategoryIds.length
-    ) {
+    // Reject invalid tag or category selections
+    if (!prompt) {
       return res.status(400).json({
         message: "Invalid tags or categories selected",
       });
     }
-
-    // Create the prompt and its relationships
-    const prompt = await prisma.prompt.create({
-      data: {
-        userId,
-        title: title.trim(),
-        description: description.trim(),
-        content,
-
-        promptTags: {
-          create: uniqueTagIds.map((tagId) => ({
-            tagId,
-          })),
-        },
-
-        promptCategories: {
-          create: uniqueCategoryIds.map((categoryId) => ({
-            categoryId,
-          })),
-        },
-      },
-      include: {
-        promptTags: {
-          include: { tag: true },
-        },
-        promptCategories: {
-          include: { category: true },
-        },
-      },
-    });
 
     return res.status(201).json({
       message: "Prompt created successfully",
@@ -173,20 +135,7 @@ export const getPromptById = async (req: Request, res: Response) => {
     const promptId = id.trim();
 
     // Retrieve the prompt and its relationships
-    const prompt = await prisma.prompt.findUnique({
-      where: {
-        id: promptId,
-        userId,
-      },
-      include: {
-        promptTags: {
-          include: { tag: true },
-        },
-        promptCategories: {
-          include: { category: true },
-        },
-      },
-    });
+    const prompt = await getPromptByIdDb(promptId, userId);
 
     if (!prompt) {
       return res.status(404).json({
@@ -203,9 +152,6 @@ export const getPromptById = async (req: Request, res: Response) => {
     });
   }
 };
-
-
-
 
 // Update an existing prompt belonging to the authenticated user
 export const updatePrompt = async (req: Request, res: Response) => {
@@ -231,9 +177,7 @@ export const updatePrompt = async (req: Request, res: Response) => {
     const promptId = id.trim();
 
     // Check prompt existence and ownership
-    const existingPrompt = await prisma.prompt.findUnique({
-      where: { id: promptId, userId },
-    });
+    const existingPrompt = await findOwnedPromptDb(promptId, userId);
 
     if (!existingPrompt) {
       return res.status(404).json({
@@ -254,10 +198,7 @@ export const updatePrompt = async (req: Request, res: Response) => {
     const textFields = { title, description, content };
 
     for (const [name, value] of Object.entries(textFields)) {
-      if (
-        value !== undefined &&
-        (typeof value !== "string" || !value.trim())
-      ) {
+      if (value !== undefined && (typeof value !== "string" || !value.trim())) {
         return res.status(400).json({
           message: `Invalid ${name}`,
         });
@@ -267,10 +208,8 @@ export const updatePrompt = async (req: Request, res: Response) => {
     // Validate provided tag and category IDs
     if (
       tagIds !== undefined &&
-      (
-        !Array.isArray(tagIds) ||
-        !tagIds.every((id) => typeof id === "string" && id.trim())
-      )
+      (!Array.isArray(tagIds) ||
+        !tagIds.every((id) => typeof id === "string" && id.trim()))
     ) {
       return res.status(400).json({
         message: "Invalid tags",
@@ -279,85 +218,32 @@ export const updatePrompt = async (req: Request, res: Response) => {
 
     if (
       categoryIds !== undefined &&
-      (
-        !Array.isArray(categoryIds) ||
+      (!Array.isArray(categoryIds) ||
         categoryIds.length === 0 ||
-        !categoryIds.every((id) => typeof id === "string" && id.trim())
-      )
+        !categoryIds.every((id) => typeof id === "string" && id.trim()))
     ) {
       return res.status(400).json({
         message: "At least one valid category is required",
       });
     }
 
-    // Remove duplicate IDs
-    const uniqueTagIds =
-      tagIds !== undefined ? [...new Set<string>(tagIds)] : undefined;
+    // Update provided fields and relationships
+    const prompt = await updatePromptService({
+      promptId,
+      userId,
+      title,
+      description,
+      content,
+      tagIds,
+      categoryIds,
+    });
 
-    const uniqueCategoryIds =
-      categoryIds !== undefined
-        ? [...new Set<string>(categoryIds)]
-        : undefined;
-
-    // Verify selected tags and categories exist
-    const [tagCount, categoryCount] = await Promise.all([
-      uniqueTagIds !== undefined
-        ? prisma.tag.count({
-            where: { id: { in: uniqueTagIds } },
-          })
-        : 0,
-
-      uniqueCategoryIds !== undefined
-        ? prisma.category.count({
-            where: { id: { in: uniqueCategoryIds } },
-          })
-        : 0,
-    ]);
-
-    if (
-      tagCount !== (uniqueTagIds?.length ?? 0) ||
-      categoryCount !== (uniqueCategoryIds?.length ?? 0)
-    ) {
+    // Reject invalid tag or category selections
+    if (!prompt) {
       return res.status(400).json({
         message: "Invalid tags or categories selected",
       });
     }
-
-    // Update provided fields and relationships
-    const prompt = await prisma.prompt.update({
-      where: { id: promptId, userId },
-      data: {
-        ...(title !== undefined && { title: title.trim() }),
-        ...(description !== undefined && {
-          description: description.trim(),
-        }),
-        ...(content !== undefined && { content }),
-
-        ...(uniqueTagIds !== undefined && {
-          promptTags: {
-            deleteMany: {},
-            create: uniqueTagIds.map((tagId) => ({ tagId })),
-          },
-        }),
-
-        ...(uniqueCategoryIds !== undefined && {
-          promptCategories: {
-            deleteMany: {},
-            create: uniqueCategoryIds.map((categoryId) => ({
-              categoryId,
-            })),
-          },
-        }),
-      },
-      include: {
-        promptTags: {
-          include: { tag: true },
-        },
-        promptCategories: {
-          include: { category: true },
-        },
-      },
-    });
 
     return res.status(200).json({
       message: "Prompt updated successfully",
@@ -372,12 +258,7 @@ export const updatePrompt = async (req: Request, res: Response) => {
   }
 };
 
-
-
-
-
-
-// delete prompt belongs to teh authenticated user 
+// delete prompt belongs to teh authenticated user
 export const deletePrompt = async (req: Request, res: Response) => {
   try {
     const userId = req.userId;
@@ -400,12 +281,7 @@ export const deletePrompt = async (req: Request, res: Response) => {
     const promptId = id.trim();
 
     // Check prompt existence and ownership
-    const existingPrompt = await prisma.prompt.findUnique({
-      where: {
-        id: promptId,
-        userId,
-      },
-    });
+    const existingPrompt = await findOwnedPromptDb(promptId, userId);
 
     if (!existingPrompt) {
       return res.status(404).json({
@@ -414,17 +290,11 @@ export const deletePrompt = async (req: Request, res: Response) => {
     }
 
     // Delete the prompt
-    await prisma.prompt.delete({
-      where: {
-        id: promptId,
-        userId,
-      },
-    });
+    await deletePromptDb(promptId, userId);
 
     return res.status(200).json({
       message: "Prompt deleted successfully",
     });
-
   } catch (error) {
     console.error(error);
 
@@ -434,8 +304,29 @@ export const deletePrompt = async (req: Request, res: Response) => {
   }
 };
 
-
-
 // search prompts by title or description for the authenticated user
 
+// export const searchPrompt = async (req:Request, res:Response) => {
 
+//   try {
+
+//     const userId = req.userId;
+//     const { search } = req.query;
+
+//      if (!userId) {
+//       return res.status(401).json({ message: "Unauthorized" });
+//     }
+
+//     if (typeof search !== "string" || !search.trim()) {
+//       return res.status(400).json({
+//         message: "Search keyword is required",
+//       });
+//     }
+
+//     const searchTerm = search.trim();
+
+//   } catch (error) {
+
+//   }
+
+// }

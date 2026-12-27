@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma.js";
-import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from "../helpers/token.js";
-
-
-
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  verifyRefreshToken,
+} from "../helpers/token.js";
 
 export const register = async (req: Request, res: Response) => {
   try {
@@ -94,10 +95,6 @@ export const register = async (req: Request, res: Response) => {
   }
 };
 
-
-
-
-// login
 export const login = async (req: Request, res: Response) => {
   try {
     // Validate inputs
@@ -164,13 +161,10 @@ export const login = async (req: Request, res: Response) => {
   }
 };
 
-
-
-
 export const refreshAccessToken = async (req: Request, res: Response) => {
   try {
     // Read refresh token
-    const  refreshToken  = req.cookies.refreshToken;
+    const refreshToken = req.cookies.refreshToken;
 
     if (!refreshToken) {
       return res.status(401).json({
@@ -207,29 +201,27 @@ export const refreshAccessToken = async (req: Request, res: Response) => {
       accessToken,
     });
   } catch (error) {
-  // Handle token errors
-  if (error instanceof Error && error.name === "TokenExpiredError") {
-    return res.status(401).json({
-      message: "Your session has expired. Please log in again.",
+    // Handle token errors
+    if (error instanceof Error && error.name === "TokenExpiredError") {
+      return res.status(401).json({
+        message: "Your session has expired. Please log in again.",
+      });
+    }
+
+    if (error instanceof Error && error.name === "JsonWebTokenError") {
+      return res.status(401).json({
+        message: "Please log in again to continue.",
+      });
+    }
+
+    // Handle unexpected errors
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Something went wrong. Please try again later.",
     });
   }
-
-  if (error instanceof Error && error.name === "JsonWebTokenError") {
-    return res.status(401).json({
-      message: "Please log in again to continue.",
-    });
-  }
-
-  // Handle unexpected errors
-  console.error(error);
-
-  return res.status(500).json({
-    message: "Something went wrong. Please try again later.",
-  });
-}
 };
-
-
 
 export const logout = (req: Request, res: Response) => {
   try {
