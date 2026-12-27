@@ -1,11 +1,11 @@
 import type { Request, Response } from "express";
-import bcrypt from "bcryptjs";
-import { prisma } from "../lib/prisma.js";
+import { findUserByEmailDb, findUserByIdDb } from "../db/auth.db";
+import { loginService, registerService } from "../services/auth.service";
 import {
   generateAccessToken,
-  generateRefreshToken,
   verifyRefreshToken,
 } from "../helpers/token.js";
+import { Prisma } from "../../generated/prisma/client.js";
 
 export const register = async (req: Request, res: Response) => {
   try {
@@ -41,9 +41,7 @@ export const register = async (req: Request, res: Response) => {
     }
 
     // Check existing user
-    const existingUser = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
+    const existingUser = await findUserByEmailDb(normalizedEmail);
 
     if (existingUser) {
       return res.status(409).json({
@@ -51,21 +49,12 @@ export const register = async (req: Request, res: Response) => {
       });
     }
 
-    // Hash password
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        name: name.trim(),
-        email: normalizedEmail,
-        passwordHash,
-      },
+    // Register user through the service layer
+    const { accessToken, refreshToken, user } = await registerService({
+      name,
+      email: normalizedEmail,
+      password,
     });
-
-    // Generate tokens
-    const accessToken = generateAccessToken(user.id);
-    const refreshToken = generateRefreshToken(user.id);
 
     // Set refresh token cookie
     res.cookie("refreshToken", refreshToken, {
@@ -89,6 +78,16 @@ export const register = async (req: Request, res: Response) => {
     // Handle errors
     console.error("Registration error:", error);
 
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002" &&
+      String(error.meta?.target).toLowerCase().includes("email")
+    ) {
+      return res.status(409).json({
+        message: "Email already registered",
+      });
+    }
+
     return res.status(500).json({
       message: "Internal server error",
     });
@@ -100,38 +99,39 @@ export const login = async (req: Request, res: Response) => {
     // Validate inputs
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         message: "Email and password are required",
       });
     }
 
-    // Find user
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
-
-    if (!user || !user.passwordHash) {
-      return res.status(401).json({
-        message:
-          "Incorrect email or password. Please check your credentials and try again.",
+    // Validate maximum password length
+    if (Buffer.byteLength(password) > 72) {
+      return res.status(400).json({
+        message: "Password must not exceed 72 bytes",
       });
     }
 
-    // Verify password
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    // Authenticate user through the service layer
+    const normalizedEmail = email.trim().toLowerCase();
 
-    if (!isPasswordValid) {
+    const result = await loginService({
+      email: normalizedEmail,
+      password,
+    });
+
+    if (!result) {
       return res.status(401).json({
         message: "Invalid email or password",
       });
     }
 
-    // Generate tokens
-    const accessToken = generateAccessToken(user.id);
-    const refreshToken = generateRefreshToken(user.id);
+    const { accessToken, refreshToken, user } = result;
 
     // Set refresh token cookie
     res.cookie("refreshToken", refreshToken, {
@@ -182,9 +182,7 @@ export const refreshAccessToken = async (req: Request, res: Response) => {
     }
 
     // Find user
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-    });
+    const user = await findUserByIdDb(decoded.userId);
 
     if (!user) {
       return res.status(401).json({
