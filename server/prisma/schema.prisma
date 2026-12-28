@@ -20,6 +20,8 @@ model User {
   emailVerified Boolean @default(false)
 
   prompts    Prompt[]
+  tags       Tag[]
+  categories Category[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -48,10 +50,16 @@ model Tag {
   id           String   @id @default(cuid())
   name         String   @unique
   isPredefined Boolean  @default(false)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   promptTags PromptTag[]
+
+  @@unique([userId, name])
 }
 
 model PromptTag {
@@ -69,10 +77,18 @@ model Category {
   id           String   @id @default(cuid())
   name         String   @unique
   isPredefined Boolean  @default(false)
+
+  userId String?
+  user   User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   promptCategories PromptCategory[]
+
+  @@unique([userId, name])
+
+
 }
 
 model PromptCategory {

@@ -3,9 +3,7 @@ import {
   countExistingTagsDb,
   createPromptDb,
   updatePromptDb,
-  
 } from "../db/prompt.db";
-
 
 // Validate and create a prompt with its tags and categories
 export const createPromptService = async ({
@@ -27,10 +25,10 @@ export const createPromptService = async ({
   const uniqueTagIds = [...new Set(tagIds)];
   const uniqueCategoryIds = [...new Set(categoryIds)];
 
-  // Check whether selected tags and categories exist
+  // Check whether selected tags and categories exist and are accessible
   const [tagCount, categoryCount] = await Promise.all([
-    countExistingTagsDb(uniqueTagIds),
-    countExistingCategoriesDb(uniqueCategoryIds),
+    countExistingTagsDb(uniqueTagIds, userId),
+    countExistingCategoriesDb(uniqueCategoryIds, userId),
   ]);
 
   if (
@@ -76,11 +74,11 @@ export const updatePromptService = async ({
   const uniqueCategoryIds =
     categoryIds !== undefined ? [...new Set<string>(categoryIds)] : undefined;
 
-  // Check whether selected tags and categories exist
+  // Check whether selected tags and categories exist and are accessible
   const [tagCount, categoryCount] = await Promise.all([
-    uniqueTagIds !== undefined ? countExistingTagsDb(uniqueTagIds) : 0,
+    uniqueTagIds !== undefined ? countExistingTagsDb(uniqueTagIds, userId) : 0,
     uniqueCategoryIds !== undefined
-      ? countExistingCategoriesDb(uniqueCategoryIds)
+      ? countExistingCategoriesDb(uniqueCategoryIds, userId)
       : 0,
   ]);
 

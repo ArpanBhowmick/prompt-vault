@@ -106,17 +106,35 @@ export const searchFilterPromptsDb = async (
 };
 
 
-// Count how many of the given tags exist
-export const countExistingTagsDb  = async (tagIds: string[]) => {
+// Count selected tags that are predefined or owned by the user
+export const countExistingTagsDb = async (
+  tagIds: string[],
+  userId: string
+) => {
   return prisma.tag.count({
-    where: { id: { in: tagIds } },
+    where: {
+      id: { in: tagIds },
+      OR: [
+        { isPredefined: true, userId: null },
+        { isPredefined: false, userId },
+      ],
+    },
   });
 };
 
-// Count how many of the given categories exist
-export const countExistingCategoriesDb = async (categoryIds: string[]) => {
+// Count selected categories that are predefined or owned by the user
+export const countExistingCategoriesDb = async (
+  categoryIds: string[],
+  userId: string
+) => {
   return prisma.category.count({
-    where: { id: { in: categoryIds } },
+    where: {
+      id: { in: categoryIds },
+      OR: [
+        { isPredefined: true, userId: null },
+        { isPredefined: false, userId },
+      ],
+    },
   });
 };
 
