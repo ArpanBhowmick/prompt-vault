@@ -16,6 +16,95 @@ export const getPromptsDb = async (userId: string) => {
   });
 };
 
+// Search a user's prompts by keyword in title, description, or content
+export const searchPromptsDb = async (userId: string, searchTerm: string) => {
+  return prisma.prompt.findMany({
+    where: {
+      userId,
+      OR: [
+        { title: { contains: searchTerm, mode: "insensitive" } },
+        { description: { contains: searchTerm, mode: "insensitive" } },
+        { content: { contains: searchTerm, mode: "insensitive" } },
+      ],
+    },
+    include: {
+      promptTags: {
+        include: { tag: true },
+      },
+      promptCategories: {
+        include: { category: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+};
+
+// Filter a user's prompts by tag and/or category through their junction relations
+export const filterPromptsDb = async (
+  userId: string,
+  tagId?: string,
+  categoryId?: string
+) => {
+  return prisma.prompt.findMany({
+    where: {
+      userId,
+      // Apply each relation filter only when the corresponding ID is provided
+      ...(tagId && { promptTags: { some: { tagId } } }),
+      ...(categoryId && { promptCategories: { some: { categoryId } } }),
+    },
+    include: {
+      promptTags: {
+        include: { tag: true },
+      },
+      promptCategories: {
+        include: { category: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+};
+
+// Search and filter a user's prompts by keyword, tag, and/or category
+export const searchFilterPromptsDb = async (
+  userId: string,
+  search?: string,
+  tagId?: string,
+  categoryId?: string
+) => {
+  return prisma.prompt.findMany({
+    where: {
+      userId,
+
+      // Apply case-insensitive keyword matching only when a search term is provided
+      ...(search && {
+        OR: [
+          { title: { contains: search, mode: "insensitive" } },
+          { description: { contains: search, mode: "insensitive" } },
+          { content: { contains: search, mode: "insensitive" } },
+        ],
+      }),
+
+      // Apply each relation filter only when the corresponding ID is provided
+      ...(tagId && {
+        promptTags: { some: { tagId } },
+      }),
+
+      ...(categoryId && {
+        promptCategories: { some: { categoryId } },
+      }),
+    },
+    include: {
+      promptTags: {
+        include: { tag: true },
+      },
+      promptCategories: {
+        include: { category: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+};
+
 
 // Count how many of the given tags exist
 export const countExistingTagsDb  = async (tagIds: string[]) => {

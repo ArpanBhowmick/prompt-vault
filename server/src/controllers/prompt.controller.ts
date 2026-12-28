@@ -1,9 +1,12 @@
 import { Request, Response } from "express";
 import {
   deletePromptDb,
+  filterPromptsDb,
   findOwnedPromptDb,
   getPromptByIdDb,
   getPromptsDb,
+  searchFilterPromptsDb,
+  searchPromptsDb,
 } from "../db/prompt.db";
 import {
   createPromptService,
@@ -304,29 +307,137 @@ export const deletePrompt = async (req: Request, res: Response) => {
   }
 };
 
-// search prompts by title or description for the authenticated user
+// Search prompts by keyword for the authenticated user
+export const searchPrompts = async (req: Request, res: Response) => {
+  try {
+    const userId = req.userId;
+    const { search } = req.query;
 
-// export const searchPrompt = async (req:Request, res:Response) => {
+    // Verify authenticated user
+    if (!userId) {
+      return res.status(401).json({
+        message: "Unauthorized",
+      });
+    }
 
-//   try {
+    // Validate search keyword
+    if (typeof search !== "string" || !search.trim()) {
+      return res.status(400).json({
+        message: "Search keyword is required",
+      });
+    }
 
-//     const userId = req.userId;
-//     const { search } = req.query;
+    const searchTerm = search.trim();
 
-//      if (!userId) {
-//       return res.status(401).json({ message: "Unauthorized" });
-//     }
+    // Retrieve matching prompts for the user
+    const prompts = await searchPromptsDb(userId, searchTerm);
 
-//     if (typeof search !== "string" || !search.trim()) {
-//       return res.status(400).json({
-//         message: "Search keyword is required",
-//       });
-//     }
+    return res.status(200).json({ prompts });
+  } catch (error) {
+    console.error(error);
 
-//     const searchTerm = search.trim();
+    return res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
+};
 
-//   } catch (error) {
+// Filter prompts by tag and/or category for the authenticated user
+export const filterPrompts = async (req: Request, res: Response) => {
+  try {
+    const userId = req.userId;
+    const { tagId, categoryId } = req.query;
 
-//   }
+    // Verify authenticated user
+    if (!userId) {
+      return res.status(401).json({
+        message: "Unauthorized",
+      });
+    }
 
-// }
+    // Validate that at least one valid filter parameter is provided
+    if (
+      (tagId === undefined && categoryId === undefined) ||
+      (tagId !== undefined && (typeof tagId !== "string" || !tagId.trim())) ||
+      (categoryId !== undefined &&
+        (typeof categoryId !== "string" || !categoryId.trim()))
+    ) {
+      return res.status(400).json({
+        message: "Tag ID or category ID is required",
+      });
+    }
+
+    // Normalize provided filter IDs
+    const filterTagId = typeof tagId === "string" ? tagId.trim() : undefined;
+    const filterCategoryId =
+      typeof categoryId === "string" ? categoryId.trim() : undefined;
+
+    // Retrieve matching prompts for the user
+    const prompts = await filterPromptsDb(
+      userId,
+      filterTagId,
+      filterCategoryId
+    );
+
+    return res.status(200).json({ prompts });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
+};
+
+// Search and filter prompts by keyword, tag, and/or category for the authenticated user
+export const searchFilterPrompts = async (req: Request, res: Response) => {
+  try {
+    const userId = req.userId;
+    const { search, tagId, categoryId } = req.query;
+
+    // Verify authenticated user
+    if (!userId) {
+      return res.status(401).json({
+        message: "Unauthorized",
+      });
+    }
+
+    // Validate that at least one valid parameter is provided
+    if (
+      (search === undefined &&
+        tagId === undefined &&
+        categoryId === undefined) ||
+      (search !== undefined &&
+        (typeof search !== "string" || !search.trim())) ||
+      (tagId !== undefined && (typeof tagId !== "string" || !tagId.trim())) ||
+      (categoryId !== undefined &&
+        (typeof categoryId !== "string" || !categoryId.trim()))
+    ) {
+      return res.status(400).json({
+        message: "Search keyword, tag ID, or category ID is required",
+      });
+    }
+
+    // Normalize provided parameters
+    const searchTerm = typeof search === "string" ? search.trim() : undefined;
+    const filterTagId = typeof tagId === "string" ? tagId.trim() : undefined;
+    const filterCategoryId =
+      typeof categoryId === "string" ? categoryId.trim() : undefined;
+
+    // Retrieve matching prompts for the user
+    const prompts = await searchFilterPromptsDb(
+      userId,
+      searchTerm,
+      filterTagId,
+      filterCategoryId
+    );
+
+    return res.status(200).json({ prompts });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
+};
