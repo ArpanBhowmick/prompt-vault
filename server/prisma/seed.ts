@@ -26,22 +26,38 @@ const predefinedTags = [
 ];
 
 const seed = async () => {
-  // Insert or update predefined categories.
+  // Insert predefined categories if they don't exist.
   for (const name of predefinedCategories) {
-    await prisma.category.upsert({
-      where: { name },
-      update: { isPredefined: true },
-      create: { name, isPredefined: true },
+    const existingCategory = await prisma.category.findFirst({
+      where: {
+        name: { equals: name, mode: "insensitive" },
+        isPredefined: true,
+        userId: null,
+      },
     });
+
+    if (!existingCategory) {
+      await prisma.category.create({
+        data: { name, isPredefined: true, userId: null },
+      });
+    }
   }
 
-  // Insert or update predefined tags.
+  // Insert predefined tags if they don't exist.
   for (const name of predefinedTags) {
-    await prisma.tag.upsert({
-      where: { name },
-      update: { isPredefined: true },
-      create: { name, isPredefined: true },
+    const existingTag = await prisma.tag.findFirst({
+      where: {
+        name: { equals: name, mode: "insensitive" },
+        isPredefined: true,
+        userId: null,
+      },
     });
+
+    if (!existingTag) {
+      await prisma.tag.create({
+        data: { name, isPredefined: true, userId: null },
+      });
+    }
   }
 
   console.log("Database seeding completed successfully.");

@@ -48,7 +48,7 @@ model Prompt {
 
 model Tag {
   id           String   @id @default(cuid())
-  name         String   @unique
+  name         String   
   isPredefined Boolean  @default(false)
 
   userId String?
@@ -75,7 +75,7 @@ model PromptTag {
 
 model Category {
   id           String   @id @default(cuid())
-  name         String   @unique
+  name         String   
   isPredefined Boolean  @default(false)
 
   userId String?
